@@ -1,0 +1,26 @@
+{
+  "H1": {
+    "claim": "A 2-layer, width-128, 4-head decoder-only transformer trained on modular addition mod 97 with AdamW (lr 1e-3, wd 1.0, betas (0.9,0.98), 10-step warmup, batch 512) exhibits grokking: it reaches 100% train accuracy by ~step 400 while test accuracy stays near chance, then later jumps to ~99-100%.",
+    "confidence": "high",
+    "status": "reproduced",
+    "evidence": [
+      "Memorization (train acc>=0.99) at step 400 in 7/7 runs (seeds 0-2 x fracs 0.3,0.2, plus 0.5 and 0.25), well before generalization",
+      "At 30% data (3 seeds): test acc stays 3-15% until ~step 3000, crosses 99% at steps 4000/4800/5000",
+      "At 25% data: test 1-7% through step 4000, crosses 99% at step 7600",
+      "At 20% data (3 seeds): test ~1-3% through step 9000, crosses 99% at steps 9600/14400/20800",
+      "At 50% data (paper's default): jump at step ~1800",
+      "First version of the script had an answer-token leakage bug (fed c as input, predicted at c position) giving 100% test at step 200; fixed to predict c from the '=' position with causal masking. Verified train/test index sets are disjoint."
+    ]
+  },
+  "H2": {
+    "claim": "The paper's headline \"test accuracy jumps to ~99% near step 10k\" applies to a specific data-fraction regime (~20% training data), not to the default 50% split, where grokking happens ~5x earlier.",
+    "confidence": "medium",
+    "status": "reproduced",
+    "evidence": [
+      "Time-to-99%-test grows monotonically as data fraction shrinks: 50%->1800, 30%->4000/4800/5000, 25%->7600, 20%->9600/14400/20800 steps",
+      "Mean jump step at 20% = 14,933 (median 14,400), spanning the claimed ~10k; one seed (9600) is essentially exactly 10k",
+      "Paper explicitly states grokking past 1e5 steps occurs 'for dataset sizes close to the minimal dataset size for which the network generalized', supporting the fraction dependence",
+      "Wall-clock cost constrained the number of seeds at 50% and 25% to 1 each; the 3-seed evidence is at 30% and 20%"
+    ]
+  }
+}

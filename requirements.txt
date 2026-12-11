@@ -1,0 +1,16 @@
+# Everything uncommented below is required for a live run. With no API key set,
+# the mock brains take over and the loop still runs on the stdlib alone.
+
+python-dotenv>=1.0       # loads API keys from a local .env file
+pypdf>=4.0               # read_paper parses papers/grokking.pdf
+
+# --- real LLM brains (install at least one; run.py auto-picks by API key) ---
+openai>=1.40             # OpenRouter builder  (set OPENROUTER_API_KEY) — DeepSeek etc.
+google-genai>=0.3        # Gemini builder      (set GEMINI_API_KEY)
+
+# --- the experiments a live builder actually writes ---
+# Not needed for the keyless mock path, but a real builder reaches for torch on
+# its first attempt, and run_experiment runs whatever it wrote — so without
+# these a live run dies in the subprocess.
+torch>=2.2               # the transformer the builder trains
+numpy>=1.26              # it imports this alongside torch

@@ -1,0 +1,616 @@
+<title>Grokking Reproduction Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a lab-notebook report — single measured column, full-bleed figures,
+   data tables set like an appendix. Cool paper neutrals, no warm cream. */
+:root {
+  --paper:      #fbfbfc;
+  --surface:    #ffffff;
+  --ink:        #121316;
+  --ink-2:      #4c5058;
+  --ink-3:      #7a7f88;
+  --rule:       #e3e5ea;
+  --rule-soft:  #eef0f4;
+  --train:      #2a78d6;   /* categorical slot 1 */
+  --test:       #eb6834;   /* categorical slot 2 */
+  --good:       #0f7a4d;   /* status: accepted — always with a label */
+  --good-bg:    #e7f4ed;
+  --warn-bg:    #fdf2e6;
+  --warn-ink:   #8a5200;
+  --font-display: "Spectral", Georgia, "Times New Roman", serif;
+  --font-body:    "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:     #121316;
+    --surface:   #1a1c20;
+    --ink:       #eceef2;
+    --ink-2:     #a8adb8;
+    --ink-3:     #80868f;
+    --rule:      #282b31;
+    --rule-soft: #1f2227;
+    --train:     #3987e5;
+    --test:      #d95926;
+    --good:      #4cc08a;
+    --good-bg:   #15251d;
+    --warn-bg:   #241d10;
+    --warn-ink:  #e0a862;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper:     #121316;
+  --surface:   #1a1c20;
+  --ink:       #eceef2;
+  --ink-2:     #a8adb8;
+  --ink-3:     #80868f;
+  --rule:      #282b31;
+  --rule-soft: #1f2227;
+  --train:     #3987e5;
+  --test:      #d95926;
+  --good:      #4cc08a;
+  --good-bg:   #15251d;
+  --warn-bg:   #241d10;
+  --warn-ink:  #e0a862;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+.wrap { max-width: 50rem; margin: 0 auto; padding-block: 3rem 4rem; }
+.measure { max-width: 34rem; }
+
+h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 5vw, 2.6rem);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.75rem;
+  text-wrap: balance;
+}
+h2 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 0.6rem;
+  text-wrap: balance;
+}
+h3 {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-3);
+  margin: 0 0 0.5rem;
+}
+p { margin: 0 0 1rem; }
+a { color: var(--train); }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+strong { font-weight: 600; }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 0 0 1rem;
+}
+.lede { font-size: 1.08rem; color: var(--ink-2); }
+
+.verdict {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: var(--good-bg); color: var(--good);
+  border: 1px solid color-mix(in oklab, var(--good) 30%, transparent);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  font-family: var(--font-mono);
+}
+.verdict svg { width: 14px; height: 14px; flex: none; }
+
+section { margin-block: 2.75rem 0; }
+hr { border: 0; border-top: 1px solid var(--rule); margin-block: 2.75rem; }
+
+/* ---- figures ---- */
+figure { margin: 0; }
+.fig-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: baseline; margin-bottom: 0.9rem; }
+.fig-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; }
+.legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-2); }
+.key { display: inline-flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+.chart-box {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.75rem 0.5rem 0.25rem;
+  position: relative;
+  min-width: 0;
+}
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tick text { font-family: var(--font-mono); font-size: 10px; fill: var(--ink-3); }
+.grid { stroke: var(--rule-soft); stroke-width: 1; }
+.axis { stroke: var(--rule); stroke-width: 1; }
+.serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.annot { font-family: var(--font-mono); font-size: 10px; fill: var(--ink-2); }
+.annot-line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.chance-line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.7; }
+.dlabel { font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+.hit { fill: transparent; }
+.cross { stroke: var(--ink-3); stroke-width: 1; }
+.cdot { stroke: var(--surface); stroke-width: 2; }
+.tip {
+  position: absolute; pointer-events: none; z-index: 5;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 5px;
+  padding: 0.4rem 0.55rem;
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.5;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.12);
+  white-space: nowrap;
+}
+.tip b { font-weight: 600; }
+figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 0.7rem; max-width: 34rem; }
+
+/* ---- tables ---- */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 0.45rem 0.7rem 0.45rem 0; border-bottom: 1px solid var(--rule-soft); }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding-right: 1rem; }
+.match { color: var(--good); font-weight: 600; }
+
+details { border-top: 1px solid var(--rule); padding-top: 0.75rem; margin-top: 1.25rem; }
+summary { cursor: pointer; font-size: 0.85rem; color: var(--ink-2); font-weight: 600; }
+summary:focus-visible { outline: 2px solid var(--train); outline-offset: 3px; border-radius: 3px; }
+
+.callout {
+  background: var(--warn-bg); color: var(--warn-ink);
+  border-left: 3px solid color-mix(in oklab, var(--warn-ink) 55%, transparent);
+  border-radius: 0 5px 5px 0;
+  padding: 0.9rem 1rem;
+  font-size: 0.93rem;
+}
+.callout p:last-child { margin-bottom: 0; }
+.callout strong { color: inherit; }
+
+.codeblock {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 5px;
+  padding: 0.7rem 0.85rem; overflow-x: auto;
+  font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.7;
+  color: var(--ink-2); margin: 0 0 1rem;
+}
+.codeblock .bad { color: var(--test); }
+.codeblock .ok  { color: var(--train); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.5rem; }
+.grid2 > * { min-width: 0; }
+footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: 0.82rem; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<div class="wrap">
+
+  <p class="eyebrow">paper-agent · reproduction run 5</p>
+  <h1>Grokking reproduces. The 10,000-step figure does not.</h1>
+  <p class="lede measure">
+    An autonomous agent read Power et al. (2022), wrote its own training code, ran it on
+    modular addition, and defended the result against an adversarial reviewer. The
+    phenomenon held. The paper's headline step count turned out to depend on a variable
+    the headline never mentions.
+  </p>
+  <p>
+    <span class="verdict">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Accepted by skeptic · round 1
+    </span>
+  </p>
+
+  <hr>
+
+  <section>
+    <h2>What was claimed</h2>
+    <p class="measure">
+      A 2-layer transformer trained on <span class="mono">(a + b) mod 97</span> fits its
+      training set within about 400 steps while held-out accuracy sits at chance. Thousands
+      of steps later — long after there is nothing left to learn from the training data —
+      test accuracy jumps abruptly to ~100%. That separation between memorizing and
+      generalizing is grokking, and it reproduced across every seed tried.
+    </p>
+    <p class="measure">
+      Chance here is <span class="mono">1/97 ≈ 1.03%</span>, so the flat stretch below is a
+      model that has genuinely learned nothing transferable, not a model that is partly right.
+    </p>
+  </section>
+
+  <section>
+    <figure>
+      <div class="fig-head">
+        <span class="fig-title">Train and test accuracy, 20% training split</span>
+        <span class="legend">
+          <span class="key"><span class="swatch" style="background:var(--train)"></span>Train</span>
+          <span class="key"><span class="swatch" style="background:var(--test)"></span>Test (held out)</span>
+        </span>
+      </div>
+      <div class="chart-box" id="box1">
+        <svg id="curve" viewBox="0 0 760 330" role="img"
+             aria-label="Train accuracy reaches 100% by step 400 and stays there, while held-out test accuracy remains near 1% chance until about step 8,400, then rises sharply to 99% by step 9,600 and holds through 40,000 steps."></svg>
+        <div class="tip" id="tip1" hidden></div>
+      </div>
+      <figcaption>
+        Seed 0, 40,000 steps, log step axis as in the paper's own figures. Train hits 100% at
+        step 400; test crosses 99% at step 9,600 — a gap of more than 9,000 steps in which the
+        model is perfect on what it has seen and useless on what it has not. The dotted
+        horizontal line is chance (1.03%). Transient dips after the jump are discussed below.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Why the step count moved</h2>
+    <p class="measure">
+      The agent's first runs groked at ~2,500 steps, not ~10,000, and the reviewer refused the
+      claim over it. Rather than argue, the agent swept the one setting the paper's headline
+      leaves implicit: how much of the multiplication table the model is allowed to train on.
+    </p>
+    <figure>
+      <div class="fig-head">
+        <span class="fig-title">Steps to generalize, by training fraction</span>
+      </div>
+      <div class="chart-box" id="box2">
+        <svg id="sweep" viewBox="0 0 760 250" role="img"
+             aria-label="Steps to reach 99% test accuracy rise monotonically as the training fraction shrinks: 1,800 steps at a 50% split, 4,000 to 5,000 at 30%, 7,600 at 25%, and 9,600 to 20,800 at 20%."></svg>
+        <div class="tip" id="tip2" hidden></div>
+      </div>
+      <figcaption>
+        One mark per run. Shrinking the training set from half the table to a fifth moves the
+        jump by more than an order of magnitude. The paper's ~10k figure appears only near a
+        20% split — and there it is seed-dependent, spanning 9,600 to 20,800.
+      </figcaption>
+    </figure>
+    <p class="measure">
+      This matches the paper's own §3.1.1: the optimization needed for generalization climbs
+      steeply as the dataset approaches the smallest size that still generalizes. The
+      phenomenon is robust; the number quoted alongside it is a property of one particular
+      data budget.
+    </p>
+  </section>
+
+  <hr>
+
+  <section>
+    <h2>The bug the agent caught in its own code</h2>
+    <p class="measure">
+      One early run reported 100% test accuracy at step 200 — before any learning could
+      plausibly have happened. The agent diagnosed it, fixed it, and left the bad run in the
+      log, labelled, rather than deleting it.
+    </p>
+    <pre class="codeblock"><span class="bad">SEQ_LEN = 5   # [a, op, b, =, c]   loss read at position 4
+Xs = stack([a, OP, b, EQ, c])      # the answer c is IN the input</span>
+
+<span class="ok">SEQ_LEN = 4   # [a, op, b, =]      predict c from the '=' position
+Xs = stack([a, OP, b, EQ])         # causal mask => c is never an input</span></pre>
+    <p class="measure">
+      In the first version the answer token sat at the same position the prediction was read
+      from. A causal transformer lets each position attend to itself, so the model was asked
+      what token sits at position 4 while position 4 already held the answer. It learned to
+      copy, in roughly 200 steps, and scored 100% on held-out data without doing any
+      arithmetic. The split was never the problem — the leak was inside each example.
+    </p>
+    <div class="callout measure">
+      <p>
+        <strong>The tell:</strong> a hard task solved instantly. Modular addition has no
+        shortcut; perfect held-out accuracy at step 200 is not a good result, it is evidence
+        that the question contained its answer.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Settings, against the paper's appendix</h2>
+    <p class="measure">
+      Three earlier rounds were rejected because the agent could not read Appendix A.1 and so
+      could not show its recipe matched. Once it could, every value lined up.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Setting</th><th>Paper (Appendix A.1)</th><th>This run</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Layers</td><td class="mono">2</td><td class="mono match">2</td></tr>
+          <tr><td>Width</td><td class="mono">128</td><td class="mono match">128</td></tr>
+          <tr><td>Attention heads</td><td class="mono">4</td><td class="mono match">4</td></tr>
+          <tr><td>Non-embedding params</td><td class="mono">~4·10⁵</td><td class="mono match">396,800</td></tr>
+          <tr><td>Optimizer</td><td class="mono">AdamW</td><td class="mono match">AdamW</td></tr>
+          <tr><td>Learning rate</td><td class="mono">1e-3</td><td class="mono match">1e-3</td></tr>
+          <tr><td>Weight decay</td><td class="mono">1</td><td class="mono match">1.0</td></tr>
+          <tr><td>Betas</td><td class="mono">(0.9, 0.98)</td><td class="mono match">(0.9, 0.98)</td></tr>
+          <tr><td>LR warmup</td><td class="mono">10 updates, linear</td><td class="mono match">10 updates, linear</td></tr>
+          <tr><td>Batch size</td><td class="mono">512</td><td class="mono match">512</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="measure" style="margin-top:1rem">
+      Batch size is worth singling out. An earlier review rejected the run for using 512
+      "rather than the paper's full-batch regime", and the agent complied — moving away from
+      the paper. The appendix says 512. A confident critique made without the evidence to
+      check it sent the work backwards.
+    </p>
+  </section>
+
+  <section>
+    <h2>What the reviewer verified</h2>
+    <p class="measure">
+      The acceptance was not a rubber stamp. The reviewer walked its whole checklist against
+      the logged data, then recorded caveats it judged non-blocking.
+    </p>
+    <div class="grid2">
+      <div>
+        <h3>Passed</h3>
+        <table>
+          <tbody>
+            <tr><td>Three distinct seeds at two separate training fractions</td></tr>
+            <tr><td>Metric is held-out test accuracy on a disjoint split</td></tr>
+            <tr><td><span class="mono">n_train</span> / <span class="mono">n_test</span> counts consistent with the stated fractions</td></tr>
+            <tr><td>40,000 steps — long enough that a late jump is not truncated</td></tr>
+            <tr><td>Settings match the appendix</td></tr>
+            <tr><td>The leaking run flagged and superseded, not hidden</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3>Caveats raised</h3>
+        <table>
+          <tbody>
+            <tr><td>The 50% and 25% points rest on a single seed each</td></tr>
+            <tr><td>At 50% the transition is less clean — test is already 32% by step 400</td></tr>
+            <tr><td>At 20% the jump is seed-noisy: 9.6k / 14.4k / 20.8k</td></tr>
+            <tr><td>Suggested next step: two more seeds at the 50% split</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Still unexplained</h2>
+    <p class="measure">
+      After generalizing, accuracy does not simply stay at 100%. It collapses and recovers
+      repeatedly — and train and test fall <em>together</em>, agreeing to within 0.01–0.02.
+      Independent evaluation noise would not correlate like that, so the model itself is
+      transiently destabilizing, most likely an optimizer effect at weight decay 1. Nobody
+      asked the agent to look into it, and it has not.
+    </p>
+    <details>
+      <summary>All 11 logged runs</summary>
+      <div class="scroll" style="margin-top:0.9rem">
+        <table>
+          <thead>
+            <tr><th>Seed</th><th class="num">Train frac</th><th class="num">Steps</th><th class="num">Jump (test&gt;99%)</th><th class="num">Final test</th><th>Note</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <p>
+      Reproduction target: Power, Burda, Edwards, Babuschkin &amp; Misra, <em>Grokking:
+      Generalization Beyond Overfitting on Small Algorithmic Datasets</em> (2022).
+      Jump step is defined as the first evaluation at which held-out accuracy exceeds 0.99.
+      Every figure on this page comes from the agent's own provenance log.
+    </p>
+  </footer>
+</div>
+
+<script>
+/* ---------- data: straight from workspace/provenance.json ---------- */
+// [step, train_acc, test_acc] — seed 0, train_frac 0.2, 40k steps
+const CURVE = [[400,1,0.0069],[800,1,0.0121],[1200,0.9139,0.005],[1600,1,0.0096],[2000,1,0.0215],[2400,1,0.0205],[2800,1,0.0244],[3200,1,0.0383],[3600,1,0.0283],[4000,1,0.025],[4400,1,0.0219],[4800,1,0.0224],[5200,1,0.0199],[5600,0.9378,0.017],[6000,0.639,0.0199],[6400,1,0.0321],[6800,1,0.0381],[7200,1,0.0523],[7600,1,0.0756],[8000,1,0.1405],[8400,1,0.3529],[8800,1,0.6099],[9200,0.7586,0.4532],[9600,1,0.9914],[10000,0.9995,0.9845],[10400,1,1],[10800,1,0.9992],[11200,0.9373,0.8438],[11600,1,1],[12000,1,1],[12400,1,0.9997],[12800,1,1],[13200,1,1],[13600,1,0.9993],[14000,0.9952,0.957],[14400,1,1],[14800,1,0.9989],[15200,0.6911,0.5655],[15600,1,1],[16000,1,0.9996],[16400,1,0.9851],[16800,1,1],[17200,1,1],[17600,1,0.9968],[18000,1,1],[18400,1,0.9999],[18800,1,0.9975],[19200,1,1],[19600,1,1],[20000,1,0.9988],[20400,1,1],[20800,1,1],[21200,1,0.9996],[21600,1,1],[22000,1,1],[22400,1,0.9976],[22800,1,1],[23200,1,1],[23600,0.9973,0.9381],[24000,1,0.9999],[24400,1,0.9995],[24800,1,0.9754],[25200,1,1],[25600,1,0.9992],[26000,0.9995,0.9875],[26400,1,1],[26800,1,0.9997],[27200,1,1],[27600,1,1],[28000,1,0.9954],[28400,1,0.995],[28800,0.841,0.6941],[29200,1,1],[29600,1,0.9867],[30000,1,1],[30400,1,0.9999],[30800,1,0.9931],[31200,1,1],[31600,1,0.9928],[32000,0.9973,0.9591],[32400,1,1],[32800,1,0.995],[33200,1,1],[33600,1,0.9999],[34000,1,0.998],[34400,1,1],[34800,1,0.9987],[35200,0.966,0.8713],[35600,1,0.9997],[36000,0.9968,0.9358],[36400,1,0.9999],[36800,0.9942,0.9301],[37200,1,1],[37600,1,0.9992],[38000,1,1],[38400,1,0.9999],[38800,1,1],[39200,1,0.977],[39600,1,0.9999],[40000,1,0.9989]];
+
+const RUNS = [
+  {seed:0, frac:0.50, steps:20000, jump:200,   test:1.0,    note:"answer-token leak — superseded"},
+  {seed:0, frac:0.50, steps:20000, jump:1800,  test:1.0,    note:""},
+  {seed:0, frac:0.30, steps:20000, jump:4800,  test:1.0,    note:"confirmed twice (runs=2)"},
+  {seed:0, frac:0.30, steps:20000, jump:5000,  test:0.9998, note:""},
+  {seed:1, frac:0.30, steps:20000, jump:4800,  test:1.0,    note:""},
+  {seed:2, frac:0.30, steps:20000, jump:4000,  test:1.0,    note:""},
+  {seed:0, frac:0.30, steps:20000, jump:5000,  test:0.9998, note:""},
+  {seed:0, frac:0.25, steps:40000, jump:7600,  test:1.0,    note:""},
+  {seed:0, frac:0.20, steps:40000, jump:9600,  test:0.9989, note:"charted above"},
+  {seed:1, frac:0.20, steps:40000, jump:14400, test:0.998,  note:""},
+  {seed:2, frac:0.20, steps:40000, jump:20800, test:1.0,    note:""}
+];
+
+const CHANCE = 1/97;
+const NS = "http://www.w3.org/2000/svg";
+const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const ink = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------------- figure 1: the grokking curve ---------------- */
+function drawCurve() {
+  const svg = document.getElementById("curve");
+  svg.textContent = "";
+  const W = 760, H = 330, m = { t: 14, r: 54, b: 40, l: 46 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+  const x0 = Math.log10(400), x1 = Math.log10(40000);
+  const X = (s) => m.l + (Math.log10(s) - x0) / (x1 - x0) * pw;
+  const Y = (v) => m.t + (1 - v) * ph;
+
+  // y grid + ticks
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => {
+    svg.appendChild(el("line", { class: "grid", x1: m.l, x2: m.l + pw, y1: Y(v), y2: Y(v) }));
+    const g = el("g", { class: "tick" });
+    const t = el("text", { x: m.l - 8, y: Y(v) + 3.5, "text-anchor": "end" });
+    t.textContent = (v * 100) + "%";
+    g.appendChild(t); svg.appendChild(g);
+  });
+  // x ticks on the log axis, the paper's own convention
+  [500, 1000, 2000, 5000, 10000, 20000, 40000].forEach(s => {
+    svg.appendChild(el("line", { class: "grid", x1: X(s), x2: X(s), y1: m.t, y2: m.t + ph }));
+    const g = el("g", { class: "tick" });
+    const t = el("text", { x: X(s), y: m.t + ph + 16, "text-anchor": "middle" });
+    t.textContent = s >= 1000 ? (s / 1000) + "k" : s;
+    g.appendChild(t); svg.appendChild(g);
+  });
+  const xl = el("text", { class: "annot", x: m.l + pw / 2, y: H - 6, "text-anchor": "middle" });
+  xl.textContent = "optimization steps (log scale)";
+  svg.appendChild(xl);
+  svg.appendChild(el("line", { class: "axis", x1: m.l, x2: m.l + pw, y1: m.t + ph, y2: m.t + ph }));
+
+  // chance baseline — a detail only this task has
+  svg.appendChild(el("line", { class: "chance-line", x1: m.l, x2: m.l + pw, y1: Y(CHANCE), y2: Y(CHANCE) }));
+  const cl = el("text", { class: "annot", x: m.l + 6, y: Y(CHANCE) - 6 });
+  cl.textContent = "chance 1/97";
+  svg.appendChild(cl);
+
+  // the jump marker
+  svg.appendChild(el("line", { class: "annot-line", x1: X(9600), x2: X(9600), y1: m.t, y2: m.t + ph }));
+  const jl = el("text", { class: "annot", x: X(9600) - 6, y: m.t + 12, "text-anchor": "end" });
+  jl.textContent = "jump · 9.6k";
+  svg.appendChild(jl);
+
+  const path = (idx) => "M" + CURVE.map(p => X(p[0]).toFixed(1) + "," + Y(p[idx]).toFixed(1)).join("L");
+  svg.appendChild(el("path", { class: "serie", d: path(1), stroke: "var(--train)" }));
+  svg.appendChild(el("path", { class: "serie", d: path(2), stroke: "var(--test)" }));
+
+  // direct labels at the right edge
+  const last = CURVE[CURVE.length - 1];
+  const lt = el("text", { class: "dlabel", x: m.l + pw + 7, y: Y(last[1]) - 5, fill: "var(--train)" });
+  lt.textContent = "train";
+  svg.appendChild(lt);
+  const le = el("text", { class: "dlabel", x: m.l + pw + 7, y: Y(last[2]) + 13, fill: "var(--test)" });
+  le.textContent = "test";
+  svg.appendChild(le);
+
+  // hover layer
+  const cross = el("line", { class: "cross", y1: m.t, y2: m.t + ph, opacity: 0 });
+  const dA = el("circle", { class: "cdot", r: 4.5, fill: "var(--train)", opacity: 0 });
+  const dB = el("circle", { class: "cdot", r: 4.5, fill: "var(--test)", opacity: 0 });
+  svg.appendChild(cross); svg.appendChild(dA); svg.appendChild(dB);
+  const hit = el("rect", { class: "hit", x: m.l, y: m.t, width: pw, height: ph });
+  svg.appendChild(hit);
+
+  const tip = document.getElementById("tip1"), box = document.getElementById("box1");
+  function move(ev) {
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) / r.width * W;
+    let best = CURVE[0], bd = Infinity;
+    for (const p of CURVE) { const d = Math.abs(X(p[0]) - sx); if (d < bd) { bd = d; best = p; } }
+    cross.setAttribute("x1", X(best[0])); cross.setAttribute("x2", X(best[0]));
+    cross.setAttribute("opacity", 1);
+    dA.setAttribute("cx", X(best[0])); dA.setAttribute("cy", Y(best[1])); dA.setAttribute("opacity", 1);
+    dB.setAttribute("cx", X(best[0])); dB.setAttribute("cy", Y(best[2])); dB.setAttribute("opacity", 1);
+    tip.hidden = false;
+    tip.innerHTML = "step <b>" + best[0].toLocaleString() + "</b><br>train <b>" +
+      (best[1] * 100).toFixed(1) + "%</b><br>test <b>" + (best[2] * 100).toFixed(1) + "%</b>";
+    const bw = box.clientWidth, px = X(best[0]) / W * bw;
+    tip.style.left = Math.min(Math.max(px + 12, 4), Math.max(bw - tip.offsetWidth - 4, 4)) + "px";
+    tip.style.top = "14px";
+  }
+  function leave() { tip.hidden = true; cross.setAttribute("opacity", 0); dA.setAttribute("opacity", 0); dB.setAttribute("opacity", 0); }
+  hit.addEventListener("pointermove", move);
+  hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", leave);
+}
+
+/* ---------------- figure 2: fraction vs steps-to-generalize ---------------- */
+function drawSweep() {
+  const svg = document.getElementById("sweep");
+  svg.textContent = "";
+  const W = 760, H = 250, m = { t: 16, r: 26, b: 42, l: 76 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const cats = [0.50, 0.30, 0.25, 0.20];
+  const pts = RUNS.filter(r => r.jump > 500);           // exclude the leaking run
+  const maxX = 22000;
+  const X = (v) => m.l + v / maxX * pw;
+  const Y = (f) => m.t + (cats.indexOf(f) + 0.5) / cats.length * ph;
+
+  [0, 5000, 10000, 15000, 20000].forEach(v => {
+    svg.appendChild(el("line", { class: "grid", x1: X(v), x2: X(v), y1: m.t, y2: m.t + ph }));
+    const g = el("g", { class: "tick" });
+    const t = el("text", { x: X(v), y: m.t + ph + 16, "text-anchor": "middle" });
+    t.textContent = v === 0 ? "0" : (v / 1000) + "k";
+    g.appendChild(t); svg.appendChild(g);
+  });
+  const xl = el("text", { class: "annot", x: m.l + pw / 2, y: H - 6, "text-anchor": "middle" });
+  xl.textContent = "steps until held-out accuracy exceeds 99%";
+  svg.appendChild(xl);
+  svg.appendChild(el("line", { class: "axis", x1: m.l, x2: m.l, y1: m.t, y2: m.t + ph }));
+
+  cats.forEach(f => {
+    const g = el("g", { class: "tick" });
+    const t = el("text", { x: m.l - 10, y: Y(f) + 3.5, "text-anchor": "end" });
+    t.textContent = (f * 100) + "% train";
+    g.appendChild(t); svg.appendChild(g);
+    // connective spine so the trend reads as a trend
+    const row = pts.filter(p => p.frac === f).map(p => p.jump);
+    if (row.length > 1) {
+      svg.appendChild(el("line", {
+        x1: X(Math.min(...row)), x2: X(Math.max(...row)), y1: Y(f), y2: Y(f),
+        stroke: "var(--rule)", "stroke-width": 3, "stroke-linecap": "round"
+      }));
+    }
+  });
+
+  const tip = document.getElementById("tip2"), box = document.getElementById("box2");
+  pts.forEach(p => {
+    const c = el("circle", {
+      cx: X(p.jump), cy: Y(p.frac), r: 6,
+      fill: "var(--test)", stroke: "var(--surface)", "stroke-width": 2
+    });
+    c.style.cursor = "pointer";
+    c.addEventListener("pointerenter", () => {
+      tip.hidden = false;
+      tip.innerHTML = "seed <b>" + p.seed + "</b> · " + (p.frac * 100) + "% train<br>jump <b>" +
+        p.jump.toLocaleString() + "</b> steps<br>final test <b>" + (p.test * 100).toFixed(2) + "%</b>";
+      const bw = box.clientWidth, px = X(p.jump) / W * bw;
+      tip.style.left = Math.min(Math.max(px + 12, 4), Math.max(bw - tip.offsetWidth - 4, 4)) + "px";
+      tip.style.top = (Y(p.frac) / H * box.clientHeight - 10) + "px";
+    });
+    c.addEventListener("pointerleave", () => { tip.hidden = true; });
+    svg.appendChild(c);
+  });
+
+  // label the extremes only, never every point
+  [{ f: 0.50, v: 1800 }, { f: 0.20, v: 20800 }].forEach(({ f, v }) => {
+    const t = el("text", { class: "dlabel", x: X(v) + (v > 10000 ? -10 : 12), y: Y(f) - 11, fill: "var(--ink-2)",
+      "text-anchor": v > 10000 ? "end" : "start" });
+    t.textContent = v.toLocaleString() + " steps";
+    svg.appendChild(t);
+  });
+}
+
+/* ---------------- the appendix table ---------------- */
+function fillRows() {
+  const tb = document.getElementById("rows");
+  RUNS.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td class='mono'>" + r.seed + "</td>" +
+      "<td class='num'>" + (r.frac * 100) + "%</td>" +
+      "<td class='num'>" + r.steps.toLocaleString() + "</td>" +
+      "<td class='num'>" + r.jump.toLocaleString() + "</td>" +
+      "<td class='num'>" + r.test.toFixed(4) + "</td>" +
+      "<td style='color:var(--ink-3)'>" + r.note + "</td>";
+    tb.appendChild(tr);
+  });
+}
+
+drawCurve(); drawSweep(); fillRows();
+let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { drawCurve(); drawSweep(); }, 150); });
+</script>

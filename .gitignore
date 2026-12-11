@@ -1,0 +1,22 @@
+# secrets — NEVER commit these
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+
+# editor / tooling config
+.vscode/
+.claude/
+
+# run artifacts & raw logs (curated results live in results/ and RESULTS.md)
+workspace/
+run_out.txt
+or_models.json
+full_run_out.txt
+smoke_out.txt
+gpu_run*.log
+pip_*.log
+*.log
